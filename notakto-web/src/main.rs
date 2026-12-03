@@ -1,28 +1,33 @@
-use std::{cell::RefCell, io, rc::Rc};
+use std::{array, cell::RefCell, io, rc::Rc};
 
 use ratatui::{
-    layout::{Layout, Alignment, Constraint, Rect},
-    style::{Style, Color, Stylize},
-    widgets::{Widget, Block, BorderType, Paragraph},
-    buffer::Buffer,
     Frame, Terminal,
+    buffer::Buffer,
+    layout::{Alignment, Constraint, Layout, Rect},
+    style::{Color, Style, Stylize},
+    widgets::{Block, BorderType, Paragraph, StatefulWidget, Widget},
 };
 
 use ratzilla::{
-    event::{KeyCode, KeyEvent},
-    DomBackend, WebRenderer,
+    WebGl2Backend, WebRenderer,
+    event::{KeyCode, KeyEvent, MouseButton, MouseEvent, MouseEventKind},
 };
 
 fn main() -> io::Result<()> {
-    let backend = DomBackend::new()?;
-    let terminal = Terminal::new(backend)?;
+    let backend = WebGl2Backend::new()?;
+    let mut terminal = Terminal::new(backend)?;
 
     let state = Rc::new(App::default());
 
-    let event_state = Rc::clone(&state);
+    let mouse_event_state = Rc::clone(&state);
+    terminal.on_mouse_event(move |mouse_event| {
+        mouse_event_state.handle_mouse_events(&mouse_event);
+    })?;
+
+    let key_event_state = Rc::clone(&state);
     terminal.on_key_event(move |key_event| {
-        event_state.handle_events(key_event);
-    });
+        key_event_state.handle_events(&key_event);
+    })?;
 
     let render_state = Rc::clone(&state);
     terminal.draw_web(move |frame| {
@@ -35,45 +40,43 @@ fn main() -> io::Result<()> {
 #[derive(Default)]
 struct App {
     counter: RefCell<u8>,
+    array: [[u8; 3]; 3],
 }
 
-struct Grid {
+struct Grid<'state> {
     cols: usize,
     rows: usize,
-    cells: 
+    state: &'state App,
 }
 
-impl Grid {
-    fn new(cols: usize, rows: usize) -> Self {
-        let col_constraints = (0..cols).map(|_| Constraint::Length(9));
-        let row_constraints = (0..rows).map(|_| Constraint::Length(3));
-        let horizontal = Layout::horizontal(col_constraints).spacing(1);
-        let vertical = Layout::vertical(row_constraints).spacing(1);
+impl Grid<'_> {}
 
-        let rows = vertical.split(area);
-        let cells = rows.iter().flat_map(|&row| horizontal.split(row).to_vec());
-        
-        Self {
-            cols: cols,
-            rows: rows,
-            cells = rows.iter().flat_map(|&row| horizontal.split(row).to_vec()),
-                            
-        }
-    }
-}
-
-impl Widget for Grid {
+impl Widget for Grid<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         let col_constraints = (0..self.cols).map(|_| Constraint::Length(9));
         let row_constraints = (0..self.rows).map(|_| Constraint::Length(3));
         let horizontal = Layout::horizontal(col_constraints).spacing(1);
         let vertical = Layout::vertical(row_constraints).spacing(1);
 
-        let rows = vertical.split(area);
-        let cells = rows.iter().flat_map(|&row| horizontal.split(row).to_vec());
+        // for x in (0..2) {
+        //     for y in (0..2) {
+        //         array[x][y] = 1;
+        //     }
+        // }
+
+        let cells = area
+            .layout_vec(&vertical)
+            .into_iter()
+            .flat_map(|row| row.layout_vec(&horizontal));
+
+        // for i (cols) and j(rows) and then do that
+        // but how to detect them?
+        // How to make thema  perfect grid?
+        // how to move them to the center?
+        // I need to get counter into here as a test. How to do that? Take function input?
 
         for (i, cell) in cells.enumerate() {
-            Paragraph::new(format!("Area {:02}", i + 1))
+            Paragraph::new(format!("Area {}", self.state.array[1][1]))
                 .block(Block::bordered())
                 .render(cell, buf);
         }
@@ -84,9 +87,10 @@ impl App {
     fn render(&self, frame: &mut Frame) {
         let counter = self.counter.borrow();
 
-        let mut grid = Grid {
+        let grid = Grid {
             cols: 3,
             rows: 3,
+            state: &self,
         };
 
         let block = Block::bordered()
@@ -105,25 +109,29 @@ impl App {
         frame.render_widget(grid, inner);
 
         frame.render_widget(block, frame.area());
-
-
-
-        // let paragraph = Paragraph::new(text)
-        //     .block(block)
-        //     .fg(Color::White)
-        //     .bg(Color::Black)
-        //     .centered();
-        // let mut grid = grid.block(block);
-
-        //frame.render_widget(grid, frame.area());
     }
 
-    fn handle_events(&self, key_event: KeyEvent) {
+    fn handle_events(&self, key_event: &KeyEvent) {
         let mut counter = self.counter.borrow_mut();
         match key_event.code {
             KeyCode::Left => *counter = counter.saturating_sub(1),
             KeyCode::Right => *counter = counter.saturating_add(1),
             _ => {}
         }
+    }
+
+    fn handle_mouse_events(&self, mouse_event: &MouseEvent) {
+        //let mut array = self.array.borrow_mut();
+        let mut counter = self.counter.borrow_mut();
+        let mut array = self.array;
+        match mouse_event.kind {
+            MouseEventKind::ButtonDown(MouseButton::Left) => *counter = counter.saturating_sub(1),
+            MouseEventKind::Moved => {}
+            _ => {}
+        }
+    }
+
+    fn is_in_area(col: u16, row: u16, area: Rect) -> bool {
+        col >= area.x && col < area.x + area.width && row >= area.y && row < area.y + area.height
     }
 }

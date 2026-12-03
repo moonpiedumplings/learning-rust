@@ -18,7 +18,7 @@
       let
         pkgs = import nixpkgs { inherit system; config.allowUnfree = true; };
         mkNixPak = nixpak.lib.nixpak {
-            inherit (pkgs) lib; 
+            inherit (pkgs) lib;
             inherit pkgs;
             };
       in {
