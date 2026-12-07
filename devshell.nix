@@ -10,43 +10,11 @@
         fenix.stable.rustc
         fenix.stable.cargo
         fenix.targets.wasm32-unknown-unknown.latest.rust-std
-        fenix.targets.x86_64-unknown-linux-gnu.latest.rust-std 
-        fenix.targets.x86_64-unknown-linux-musl.latest.rust-std     
+        fenix.targets.x86_64-unknown-linux-gnu.latest.rust-std
+        fenix.targets.x86_64-unknown-linux-musl.latest.rust-std
         ];
 
-      sandboxed-env = pkgs.mkShell {
-        buildInputs = with pkgs; [
-        rustfmt
-        clippy
-        rust-analyzer
-        toolchain
-        trunk
-        amp-cli
-          ];
-      };
-
-
-      amp-sandboxed = mkNixPak {
-        config = { sloth, ...} : {
-          app.package = sandboxed-env;
-          app.binPath = "bin/bash";
-          dbus.enable = true;
-          bubblewrap = {
-            network = true;
-            bind.rw = [
-              (sloth.env "PWD")
-              [
-                (sloth.concat' sloth.homeDir "/.local/share/amp")
-                (sloth.concat' sloth.homeDir "/.config/amp")
-              ]
-            ];
-
-            bind.ro = [
-              "/nix"
-            ];
-          };
-        };
-      };
+      mkShell = pkgs.mkShell.override { stdenv = pkgs.clangStdenv; };
 
       packages = with pkgs; [
 
@@ -79,11 +47,10 @@
         mesa
         libglvnd
       ];
-      
+
   in
 
-pkgs.mkShell {
-
+mkShell {
 
   buildInputs = packages;
 
