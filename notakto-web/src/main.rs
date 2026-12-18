@@ -21,7 +21,11 @@ use ratzilla::{
 
 mod gridget;
 use gridget::Grid;
+
+mod cwidget;
+use cwidget::{CustomWidget, EventHandler};
 mod notakto;
+mod overlay;
 
 fn main() -> io::Result<()> {
     let backend = WebGl2Backend::new()?;
@@ -50,6 +54,14 @@ fn main() -> io::Result<()> {
     Ok(())
 }
 
+#[derive(Debug, Default, PartialEq)]
+enum State {
+    #[default]
+    Init,
+    Running,
+    Lost,
+}
+
 #[derive(Default)]
 struct App {
     counter: RefCell<u8>,
@@ -57,13 +69,14 @@ struct App {
     mouse_position: RefCell<Position>,
     cells_grid: RefCell<[[Rect; 3]; 3]>,
     game_lost: RefCell<bool>,
-    game_started: RefCell<bool>,
+    game_state: RefCell<State>,
+    widget_vec: RefCell<Vec<Box<dyn CustomWidget>>>,
 }
 
 impl App {
     fn render(&self, frame: &mut Frame) {
-        let counter = self.counter.borrow();
-        let game_lost = self.game_lost.borrow();
+        let mut widget_vec = self.widget_vec.borrow_mut();
+        widget_vec.clear();
 
         let grid = Grid {
             cols: 3,
@@ -71,21 +84,31 @@ impl App {
             state: &self,
         };
 
+        //(*widget_vec).push(Box::new(grid.clone()));
+
+        //(*widget_vec).push(&grid);
+
         let block = Block::bordered()
             .title("Notakto Web")
             .title_alignment(Alignment::Center)
             .border_type(BorderType::Rounded);
+
+        let overlay = overlay::Overlay::default();
 
         let lose_block =
             Paragraph::new("You lose!").block(Block::bordered().border_type(BorderType::Double));
 
         let inner = block.inner(frame.area());
 
-        // if (*game_lost) {
-        //     frame.render_widget(lose_block, inner);
-        // } else {
-        frame.render_widget(grid, inner);
-        //}
+        let game_state = self.game_state.borrow();
+
+        if ((*game_state).eq(&State::Init)) {
+            frame.render_widget(overlay, inner);
+        } else if ((*game_state).eq(&State::Lost)) {
+            frame.render_widget(lose_block, inner);
+        } else {
+            frame.render_widget(grid, inner);
+        }
 
         frame.render_widget(block, frame.area());
     }
@@ -103,12 +126,15 @@ impl App {
         let mut array = self.array.borrow_mut();
         let cells_grid = self.cells_grid.borrow();
         let mut mouse_position = self.mouse_position.borrow_mut();
-        let mut game_lost = self.game_lost.borrow_mut();
+        let mut game_state = self.game_state.borrow_mut();
         match mouse_event.kind {
             MouseEventKind::ButtonUp(MouseButton::Left) => {
+                if ((*game_state).eq(&State::Init)) {
+                    *game_state = State::Running;
+                }
                 for i in 0..3 {
                     for j in 0..3 {
-                        if (*cells_grid)[i][j].contains(*mouse_position) {
+                        if cells_grid[i][j].contains(*mouse_position) {
                             notakto::handle_player_move((&mut *array), i as i32, j as i32);
                             //(*array)[i][j] = 1;
                             // this is how to debug
@@ -117,7 +143,7 @@ impl App {
                     }
                 }
                 if notakto::check_loss(*array) {
-                    *game_lost = true;
+                    *game_state = State::Lost;
                     web_sys::console::log_1(&"You lose!".into());
                 }
             }

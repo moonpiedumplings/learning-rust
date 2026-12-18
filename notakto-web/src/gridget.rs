@@ -14,9 +14,14 @@ use ratzilla::{
     web_sys,
 };
 
+use crate::cwidget::CustomWidget;
+use crate::notakto;
+use crate::{State, cwidget::EventHandler};
+
 // uses App from main
 use super::App;
 
+#[derive(Clone, Copy)]
 pub struct Grid<'state> {
     pub cols: usize,
     pub rows: usize,
@@ -32,7 +37,7 @@ impl Grid<'_> {
             return Color::White;
         }
     }
-    pub fn array_y(&self, i: usize) -> usize {
+    fn array_y(&self, i: usize) -> usize {
         if (i < 3) {
             return 0;
         } else if (i < 6) {
@@ -42,11 +47,34 @@ impl Grid<'_> {
         }
     }
 
-    pub fn one_to_x(&self, i: i32) -> String {
+    fn one_to_x(&self, i: i32) -> String {
         if i == 0 {
             return String::new();
         } else {
             return String::from("X");
+        }
+    }
+}
+
+impl EventHandler for Grid<'_> {
+    fn handle_mouse_event(&self) {
+        let cells_grid = self.state.cells_grid.borrow();
+        let mouse_position = self.state.mouse_position.borrow();
+        let mut array = self.state.array.borrow_mut();
+        let mut game_state = self.state.game_state.borrow_mut();
+        for i in 0..3 {
+            for j in 0..3 {
+                if cells_grid[i][j].contains(*mouse_position) {
+                    notakto::handle_player_move((&mut *array), i as i32, j as i32);
+                    //(*array)[i][j] = 1;
+                    // this is how to debug
+                    //web_sys::console::log_1(&format!("{i} {j}").into());i
+                }
+            }
+        }
+        if notakto::check_loss(*array) {
+            *game_state = State::Lost;
+            //web_sys::console::log_1(&"You lose!".into());
         }
     }
 }
